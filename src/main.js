@@ -169,6 +169,9 @@ let cameraDuration = 0;
 let lastCameraTime = 0;
 
 const ATOM_DISTANCE = 7;
+const ATOM_TILT_X_DEG = 20;  // Pitch atom's Blender Z / Three.js Y axis toward viewer
+const ATOM_TILT_Y_DEG = 0;
+const ATOM_TILT_Z_DEG = 20; // Diagonal roll
 const SCENE2_DISTANCE = 8;
 
 function positionScenes() {
@@ -180,6 +183,18 @@ function positionScenes() {
   if (atomGroup && atomLoaded) {
     // Tune ndcX (right), ndcY (bottom), and ATOM_DISTANCE to frame the atom
     placeAtScreenSpot(atomGroup, activeCamera, 0.55, -0.45, ATOM_DISTANCE);
+
+    // Orient relative to Scene 1's camera at t = 0, then apply local tilt
+    const camQuat = new THREE.Quaternion();
+    activeCamera.getWorldQuaternion(camQuat);
+    const tiltQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        THREE.MathUtils.degToRad(ATOM_TILT_X_DEG),
+        THREE.MathUtils.degToRad(ATOM_TILT_Y_DEG),
+        THREE.MathUtils.degToRad(ATOM_TILT_Z_DEG)
+      )
+    );
+    atomGroup.quaternion.copy(camQuat).multiply(tiltQuat);
   }
 
   // Place Scene 2 centered directly in front of the camera's final resting view
