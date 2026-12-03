@@ -19,7 +19,7 @@ body {
 }
 
 #scroll-track {
-  /* 500vh = 5 full screen heights of scroll distance */
-  height: 500vh;
+  /* Height is set dynamically by CameraTimeline from registered stops & transitions */
+  min-height: 100vh;
   pointer-events: none;
 }
