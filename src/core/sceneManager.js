@@ -17,6 +17,10 @@ export class SceneManager {
 
     this.entries = [];
     this.entryMap = new Map();
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => this.redrawAllTexts());
+    }
   }
 
   addScene(config) {
@@ -41,6 +45,13 @@ export class SceneManager {
     root.name = `scene-${id}`;
     this.scene.add(root);
 
+    const defaultAnimationMode =
+      model?.animationMode ?? (model?.loop === false ? 'once' : 'loop');
+    const clampWhenFinished = model?.clampWhenFinished ?? true;
+    const resetOnLeave = model?.resetOnLeave ?? true;
+    const enterThreshold = THREE.MathUtils.clamp(model?.enterThreshold ?? 0.85, 0.5, 1);
+    const clipModes = model?.clipModes || null;
+
     const entry = {
       id,
       stopId,
@@ -52,7 +63,37 @@ export class SceneManager {
       modelLoaded: false,
       centerOffset: new THREE.Vector3(),
       mixer: null,
+      actions: [],
+      animationMode: defaultAnimationMode,
+      clampWhenFinished,
+      resetOnLeave,
+      enterThreshold,
+      isInScene: false,
       textItems: [],
+      playAnimations({ reset = true, includeOnce = true } = {}) {
+        for (const item of entry.actions) {
+          if (item.mode === 'loop') continue;
+          if (item.mode === 'once' && !includeOnce && item.hasPlayed) continue;
+          if (reset) item.action.reset();
+          item.action.paused = false;
+          item.action.play();
+          item.hasPlayed = true;
+        }
+      },
+      resetAnimations() {
+        let didReset = false;
+        for (const item of entry.actions) {
+          if (item.mode === 'loop') continue;
+          item.action.reset();
+          item.action.play();
+          item.action.paused = true;
+          item.hasPlayed = false;
+          didReset = true;
+        }
+        if (didReset && entry.mixer) {
+          entry.mixer.update(0);
+        }
+      },
     };
 
     if (model?.url) {
@@ -101,14 +142,35 @@ export class SceneManager {
           if (gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(gltf.scene);
             gltf.animations.forEach((clip) => {
+              const mode = (clipModes && clipModes[clip.name]) || defaultAnimationMode;
               const action = mixer.clipAction(clip);
-              action.setLoop(THREE.LoopRepeat, Infinity);
-              action.play();
+
+              if (mode === 'loop') {
+                action.setLoop(THREE.LoopRepeat, Infinity);
+                action.play();
+              } else {
+                // 'once' or 'onEnter': pose cleanly on frame 0 until camera enters the scene
+                action.setLoop(THREE.LoopOnce, 1);
+                action.clampWhenFinished = clampWhenFinished;
+                action.reset();
+                action.play();
+                action.paused = true;
+              }
+
+              entry.actions.push({
+                action,
+                clip,
+                mode,
+                hasPlayed: false,
+              });
             });
+
+            mixer.update(0);
             entry.mixer = mixer;
           }
 
           entry.modelLoaded = true;
+          entry.isInScene = false;
           this.repositionScene(entry);
         },
         undefined,
@@ -161,6 +223,42 @@ export class SceneManager {
     }
   }
 
+  redrawAllTexts() {
+    for (const entry of this.entries) {
+      for (const { textObj } of entry.textItems) {
+        textObj.redraw();
+      }
+    }
+  }
+
+  computeSceneActiveState(entry, timelineState) {
+    const stop = this.cameraTimeline.stopMap.get(entry.stopId);
+    const seg = timelineState?.activeSegment;
+    if (!stop || !seg) return true;
+
+    const p = timelineState.transitionProgress ?? 0;
+
+    if (!entry.isInScene) {
+      if (seg.type === 'hold' && seg.stopId === stop.id) return true;
+      if (seg.type === 'transition' && seg.toStopId === stop.id && p >= entry.enterThreshold) {
+        return true;
+      }
+      if (
+        seg.type === 'transition' &&
+        seg.fromStopId === stop.id &&
+        p <= 1 - entry.enterThreshold
+      ) {
+        return true;
+      }
+      return false;
+    }
+
+    if (seg.type === 'hold' && seg.stopId === stop.id) return true;
+    if (seg.type === 'transition' && seg.fromStopId === stop.id && p <= 0.5) return true;
+    if (seg.type === 'transition' && seg.toStopId === stop.id && p >= 0.5) return true;
+    return false;
+  }
+
   update(delta, elapsed, timelineState) {
     const s = timelineState.scrollProgress;
 
@@ -180,6 +278,36 @@ export class SceneManager {
           0,
           1
         );
+      }
+
+      if (entry.modelLoaded) {
+        const nowInScene = this.computeSceneActiveState(entry, timelineState);
+
+        if (nowInScene && !entry.isInScene) {
+          for (const item of entry.actions) {
+            if (item.mode === 'onEnter' || (item.mode === 'once' && !item.hasPlayed)) {
+              item.action.reset();
+              item.action.paused = false;
+              item.action.play();
+              item.hasPlayed = true;
+            }
+          }
+        } else if (!nowInScene && entry.isInScene && entry.resetOnLeave) {
+          let didReset = false;
+          for (const item of entry.actions) {
+            if (item.mode === 'onEnter') {
+              item.action.reset();
+              item.action.play();
+              item.action.paused = true;
+              didReset = true;
+            }
+          }
+          if (didReset && entry.mixer) {
+            entry.mixer.update(0);
+          }
+        }
+
+        entry.isInScene = nowInScene;
       }
 
       if (entry.root.visible && entry.mixer) {

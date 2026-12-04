@@ -69,19 +69,25 @@ export function createTextPlane(options = {}) {
     font = '700 84px system-ui, -apple-system, sans-serif',
     color = '#ffffff',
     align = 'center',
+    anchorX = align,
+    anchorY = 'center',
     lineHeight = 1.2,
     padding = 40,
     maxWidth = 1024,
     resolution = 2,
     stroke = null,
     background = null,
-    worldWidth = 4,
+    pixelsPerUnit = 250,
+    worldWidth = null,
     opacity = 1,
     vertexShader = DEFAULT_VERTEX_SHADER,
     fragmentShader = DEFAULT_FRAGMENT_SHADER,
     uniforms = {},
     transparent = true,
     depthWrite = false,
+    alwaysOnTop = true,
+    depthTest = undefined,
+    renderOrder = 999,
     side = THREE.DoubleSide,
   } = options;
 
@@ -95,6 +101,18 @@ export function createTextPlane(options = {}) {
   texture.anisotropy = 4;
 
   const geometry = new THREE.PlaneGeometry(1, 1);
+
+  let anchorOffsetX = 0;
+  if (anchorX === 'left' || anchorX === 'start') anchorOffsetX = 0.5;
+  else if (anchorX === 'right' || anchorX === 'end') anchorOffsetX = -0.5;
+
+  let anchorOffsetY = 0;
+  if (anchorY === 'top') anchorOffsetY = -0.5;
+  else if (anchorY === 'bottom') anchorOffsetY = 0.5;
+
+  if (anchorOffsetX !== 0 || anchorOffsetY !== 0) {
+    geometry.translate(anchorOffsetX, anchorOffsetY, 0);
+  }
   const material = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
@@ -107,12 +125,17 @@ export function createTextPlane(options = {}) {
     },
     transparent,
     depthWrite,
+    depthTest: depthTest ?? !alwaysOnTop,
     side,
   });
 
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.renderOrder = alwaysOnTop ? renderOrder : 0;
+
+  let currentText = text;
 
   function updateText(nextText) {
+    currentText = nextText;
     ctx.font = font;
     const fontSize = extractFontSizePx(font);
     const linePx = fontSize * lineHeight;
@@ -164,7 +187,15 @@ export function createTextPlane(options = {}) {
     });
 
     texture.needsUpdate = true;
-    mesh.scale.set(worldWidth, worldWidth * (logicalHeight / logicalWidth), 1);
+    if (worldWidth != null) {
+      mesh.scale.set(worldWidth, worldWidth * (logicalHeight / logicalWidth), 1);
+    } else {
+      mesh.scale.set(logicalWidth / pixelsPerUnit, logicalHeight / pixelsPerUnit, 1);
+    }
+  }
+
+  function redraw() {
+    updateText(currentText);
   }
 
   function dispose() {
@@ -175,13 +206,27 @@ export function createTextPlane(options = {}) {
 
   updateText(text);
 
+  if (typeof document !== 'undefined' && document.fonts?.load) {
+    document.fonts
+      .load(font)
+      .then((loadedFaces) => {
+        if (loadedFaces.length > 0) redraw();
+      })
+      .catch(() => {});
+  }
+
   return {
     mesh,
     texture,
     material,
     uniforms: material.uniforms,
     canvas,
+    font,
+    get currentText() {
+      return currentText;
+    },
     updateText,
+    redraw,
     dispose,
   };
 }

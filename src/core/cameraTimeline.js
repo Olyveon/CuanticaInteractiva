@@ -31,7 +31,15 @@ export class CameraTimeline {
     this.totalScrollVh = 0;
   }
 
-  addStop({ id, frame = null, t = null, holdVh = 120, transitionVh = 200, easing = easings.linear }) {
+  addStop({
+    id,
+    frame = null,
+    t = null,
+    holdVh = 120,
+    transitionVh = 200,
+    easing = easings.linear,
+    background = null,
+  }) {
     if (!id) {
       throw new Error('CameraTimeline.addStop requires a unique `id`.');
     }
@@ -47,6 +55,7 @@ export class CameraTimeline {
       holdVh: Math.max(0, holdVh),
       transitionVh: Math.max(1, transitionVh),
       easing: easing || easings.linear,
+      background,
       holdStart: 0,
       holdEnd: 0,
       activeStart: 0,
@@ -241,7 +250,14 @@ export class CameraTimeline {
     const s = THREE.MathUtils.clamp(scrollProgress, 0, 1);
 
     if (this.segments.length === 0) {
-      return { scrollProgress: s, cameraTime: this.lastCameraTime, activeSegment: null };
+      return {
+        scrollProgress: s,
+        cameraTime: this.lastCameraTime,
+        activeSegment: null,
+        fromStop: null,
+        toStop: null,
+        transitionProgress: 0,
+      };
     }
 
     let seg =
@@ -249,12 +265,23 @@ export class CameraTimeline {
       this.segments[this.segments.length - 1];
 
     let cameraTime = 0;
+    let fromStop = null;
+    let toStop = null;
+    let transitionProgress = 0;
+
     if (seg.type === 'hold') {
+      const stop = this.stopMap.get(seg.stopId) || null;
+      fromStop = stop;
+      toStop = stop;
+      transitionProgress = 0;
       cameraTime = this.getStopTime(seg.stopId);
     } else if (seg.type === 'transition') {
       const span = seg.end - seg.start;
       const localP = span > 0 ? THREE.MathUtils.clamp((s - seg.start) / span, 0, 1) : 1;
       const eased = seg.easing(localP);
+      fromStop = this.stopMap.get(seg.fromStopId) || null;
+      toStop = this.stopMap.get(seg.toStopId) || null;
+      transitionProgress = eased;
       cameraTime = THREE.MathUtils.lerp(
         this.getStopTime(seg.fromStopId),
         this.getStopTime(seg.toStopId),
@@ -272,6 +299,9 @@ export class CameraTimeline {
       scrollProgress: s,
       cameraTime: this.lastCameraTime,
       activeSegment: seg,
+      fromStop,
+      toStop,
+      transitionProgress,
     };
   }
 

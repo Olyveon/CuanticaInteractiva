@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CameraTimeline, easings } from './core/cameraTimeline.js';
 import { SceneManager } from './core/sceneManager.js';
+import { BackgroundManager } from './core/backgroundManager.js';
 
 // 1. Scene, Renderer & Lights
 const canvas = document.querySelector('#bg');
@@ -41,15 +42,58 @@ const cameraTimeline = new CameraTimeline({
 // Define camera stops in order.
 // When extending to 3+ scenes in Blender, replace `t: 1` with the Blender keyframe (e.g. `frame: 100`),
 // then append more stops like `.addStop({ id: 'scene3', frame: 200, transitionVh: 220, holdVh: 120 })`.
+// Each stop's `background` can be a theme object (shader mode) or a plain hex string like '#1a1d24' (solid/flat mode).
 cameraTimeline
-  .addStop({ id: 'scene1', frame: 0, holdVh: 120 })
+  .addStop({
+    id: 'scene1',
+    frame: 0,
+    holdVh: 120,
+    background: {
+      colorTop: '#111622',
+      colorBottom: '#1c2233',
+      accentColor: '#38bdf8',
+      accentStrength: 0.22,
+      accentCenter: [0.75, 0.28],
+      gridStrength: 0.05,
+      noiseStrength: 0.0,
+    },
+  })
   .addStop({
     id: 'scene2',
-    t: 1,
+    frame: 50,
     transitionVh: 220,
     holdVh: 120,
     easing: easings.linear,
+    background: {
+      colorTop: '#161329',
+      colorBottom: '#23193b',
+      accentColor: '#a855f7',
+      accentStrength: 0.28,
+      accentCenter: [0.5, 0.5],
+      gridStrength: 0.08,
+      noiseStrength: 0.01,
+    },
+  })
+  .addStop({
+    id: 'scene3',
+    frame: 120,
+    transitionVh: 220,
+    holdVh: 120,
+    easing: easings.linear,
+    background: {
+      colorTop: '#1a1d24',
+      colorBottom: '#1a1d24',
+      accentColor: '#38bdf8',
+      accentStrength: 0.22,
+      accentCenter: [0.75, 0.28],
+      gridStrength: 0.05,
+      noiseStrength: 0.0,
+    },
   });
+
+// Per-scene background controller (switch `mode` to 'solid' for flat scene.background color lerps)
+const backgroundManager = new BackgroundManager({ scene, mode: 'shader' });
+backgroundManager.handleResize(window.innerWidth, window.innerHeight);
 
 // 3. Declarative Multi-Scene Registry
 const loader = new GLTFLoader();
@@ -68,10 +112,11 @@ sceneManager.addScene({
   model: {
     url: './models/scene1.glb',
     scale: 0.7,
+    animationMode: 'loop', // 'loop' | 'once' | 'onEnter'
   },
   placement: {
-    ndcX: 0.55,
-    ndcY: -0.45,
+    ndcX: 0.49,
+    ndcY: -0.4,
     distance: 7,
     tiltDeg: [20, 0, 20],
     centerByBounds: false,
@@ -79,16 +124,27 @@ sceneManager.addScene({
   texts: [
     {
       text: 'Cuántica\nInteractiva',
-      font: '700 96px system-ui, -apple-system, sans-serif',
+      font: '700 80px "Space Grotesk", system-ui, sans-serif',
       color: '#ffffff',
       align: 'left',
-      worldWidth: 4.2,
       placement: {
-        ndcX: -0.35,
-        ndcY: 0.1,
+        ndcX: -0.9,
+        ndcY: 0.2,
         distance: 7,
       },
     },
+    {
+      text: 'Explora la física cuántica de manera interactiva y visual.',
+      font: '400 32px "Space Grotesk", system-ui, sans-serif',
+      color: '#ffffff',
+      align: 'left',
+      maxWidth: 600,
+      placement: {
+        ndcX: -0.9,
+        ndcY: -0.2,
+        distance: 7,
+      },
+    }
   ],
 });
 
@@ -98,25 +154,88 @@ sceneManager.addScene({
   stopId: 'scene2',
   model: {
     url: './models/scene2.glb',
-    scale: 1.0,
+    scale: 0.5,
+    animationMode: 'loop', // 'loop' | 'once' | 'onEnter'
   },
   placement: {
-    ndcX: 0,
-    ndcY: 0,
-    distance: 8,
+    ndcX: -0.5,
+    ndcY: 0.2,
+    distance: 7,
     centerByBounds: true,
   },
   texts: [
     {
-      text: 'Escena 2',
-      font: '700 84px system-ui, -apple-system, sans-serif',
+      text: 'Hola! Bienvenido a esta aventura a traves de la física cuántica.',
+      font: '700 32px "Space Grotesk", system-ui, sans-serif',
       color: '#ffffff',
-      align: 'center',
-      worldWidth: 3.2,
+      align: 'left',
+      anchorX: 'left',
+      anchorY: 'top',
+      maxWidth: 800,
       placement: {
-        ndcX: 0,
-        ndcY: 0.45,
-        distance: 8,
+        ndcX: -0.3,
+        ndcY: 1.0,
+        distance: 7,
+      },
+    },
+    {
+      text: 'La fiscica cuantica (o mecanica cuantica) es el conjunto de teorias, principios y leyes que mejor explican y describen nuestro mundo a la escala mas baja, estamos hablando de atomos y otras particulas!',
+      font: '400 32px "Space Grotesk", system-ui, sans-serif',
+      color: '#ffffff',
+      align: 'left',
+      anchorX: 'left',
+      anchorY: 'top',
+      maxWidth: 800,
+      placement: {
+        ndcX: -0.3,
+        ndcY: 0.7,
+        distance: 7,
+      },
+    },
+    {
+      text: 'Es posible que al escuchar "Cuantica" se nos venga a la mente aparatos directos de la ciencia ficción, dispositivos que permiten lograr lo imposible, desde viajes en el tiempo hasta mundos enteros del tamaño de un grano de arena.\n\n Pero la realidad es un poco diferente...',
+      font: '400 32px "Space Grotesk", system-ui, sans-serif',
+      color: '#ffffff',
+      align: 'left',
+      anchorX: 'left',
+      anchorY: 'top',
+      maxWidth: 800,
+      placement: {
+        ndcX: -0.3,
+        ndcY: 0.1,
+        distance: 7,
+      },
+    },
+  ],
+});
+
+sceneManager.addScene({
+  id: 'scene3',
+  stopId: 'scene3',
+  model: {
+    url: './models/scene2.glb',
+    scale: 0.5,
+    animationMode: 'loop',
+  },
+  placement: {
+    ndcX: -0.5,
+    ndcY: 0.2,
+    distance: 7,
+    centerByBounds: true,
+  },
+  texts: [
+    {
+      text: 'Scene 3 Text',
+      font: '700 32px "Space Grotesk", system-ui, sans-serif',
+      color: '#ffffff',
+      align: 'left',
+      anchorX: 'left',
+      anchorY: 'top',
+      maxWidth: 800,
+      placement: {
+        ndcX: -0.3,
+        ndcY: 1.0,
+        distance: 7,
       },
     },
   ],
@@ -143,6 +262,7 @@ window.addEventListener('scroll', updateTargetScroll, { passive: true });
 
 window.addEventListener('resize', () => {
   cameraTimeline.handleResize(window.innerWidth, window.innerHeight);
+  backgroundManager.handleResize(window.innerWidth, window.innerHeight);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   updateTargetScroll();
@@ -162,6 +282,7 @@ function animate() {
   currentScroll += (targetScroll - currentScroll) * damp;
 
   const timelineState = cameraTimeline.update(currentScroll);
+  backgroundManager.update(elapsed, timelineState);
   sceneManager.update(delta, elapsed, timelineState);
 
   renderer.render(scene, cameraTimeline.activeCamera);
