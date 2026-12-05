@@ -105,7 +105,7 @@ const sceneManager = new SceneManager({
   debugShowAll: true,
 });
 
-// Scene 1: Atom + Shader-Ready CanvasTexture Title
+// Scene 1: Atom + Shader-Ready CanvasTexture Title (atom travels along to Scene 2)
 sceneManager.addScene({
   id: 'atom',
   stopId: 'scene1',
@@ -114,12 +114,26 @@ sceneManager.addScene({
     scale: 0.7,
     animationMode: 'loop', // 'loop' | 'once' | 'onEnter'
   },
-  placement: {
-    ndcX: 0.49,
-    ndcY: -0.4,
-    distance: 7,
-    tiltDeg: [20, 0, 20],
-    centerByBounds: false,
+  travelSpace: 'camera', // 'camera' (tracks live viewport) | 'world' (3D world path)
+  travelEasing: easings.smoothstep,
+  travelArc: [0, 0.14, 0], // subtle upward curve mid-transition
+  stopPlacements: {
+    scene1: {
+      ndcX: 0.49,
+      ndcY: -0.4,
+      distance: 7,
+      tiltDeg: [20, 0, 20],
+      scale: 0.7,
+      centerByBounds: false,
+    },
+    scene2: {
+      ndcX: 0.2,
+      ndcY: -0.36,
+      distance: 7,
+      tiltDeg: [35, 160, -15],
+      scale: 0.48,
+      centerByBounds: false,
+    },
   },
   texts: [
     {
@@ -153,9 +167,50 @@ sceneManager.addScene({
   id: 'scene2',
   stopId: 'scene2',
   model: {
-    url: './models/scene2.glb',
+    url: './models/placeholder.glb',
     scale: 0.5,
     animationMode: 'loop', // 'loop' | 'once' | 'onEnter'
+  },
+  placement: {
+    ndcX: -0.6,
+    ndcY: -0.3,
+    distance: 7,
+    centerByBounds: true,
+  },
+  texts: [
+    {
+      text: 'Hola! \n\nBienvenido a esta aventura a traves de la física cuántica.',
+      font: '700 48px "Space Grotesk", system-ui, sans-serif',
+      color: '#ffffff',
+      align: 'center',
+      anchorX: 'center',
+      anchorY: 'center',
+      placement: {
+        ndcX: 0.0,
+        ndcY: 0.3,
+        distance: 7,
+      },
+    },
+  ],
+  // Example image plane (put your file in public/images/ and uncomment):
+  // images: [
+  //   {
+  //     url: './images/example.png',
+  //     worldWidth: 3.2,
+  //     borderRadius: 0.08,
+  //     opacity: 1,
+  //     placement: { ndcX: 0.55, ndcY: -0.25, distance: 7 },
+  //   },
+  // ],
+});
+
+sceneManager.addScene({
+  id: 'scene3',
+  stopId: 'scene3',
+  model: {
+    url: './models/placeholder.glb',
+    scale: 0.5,
+    animationMode: 'loop',
   },
   placement: {
     ndcX: -0.5,
@@ -165,21 +220,7 @@ sceneManager.addScene({
   },
   texts: [
     {
-      text: 'Hola! Bienvenido a esta aventura a traves de la física cuántica.',
-      font: '700 32px "Space Grotesk", system-ui, sans-serif',
-      color: '#ffffff',
-      align: 'left',
-      anchorX: 'left',
-      anchorY: 'top',
-      maxWidth: 800,
-      placement: {
-        ndcX: -0.3,
-        ndcY: 1.0,
-        distance: 7,
-      },
-    },
-    {
-      text: 'La fiscica cuantica (o mecanica cuantica) es el conjunto de teorias, principios y leyes que mejor explican y describen nuestro mundo a la escala mas baja, estamos hablando de atomos y otras particulas!',
+      text: 'La fisica cuantica (o mecanica cuantica) es el conjunto de teorias, principios y leyes que mejor explican y describen nuestro mundo a la escala mas baja, estamos hablando de atomos y otras particulas!',
       font: '400 32px "Space Grotesk", system-ui, sans-serif',
       color: '#ffffff',
       align: 'left',
@@ -187,8 +228,8 @@ sceneManager.addScene({
       anchorY: 'top',
       maxWidth: 800,
       placement: {
-        ndcX: -0.3,
-        ndcY: 0.7,
+        ndcX: -0.99,
+        ndcY: 0.75,
         distance: 7,
       },
     },
@@ -203,38 +244,6 @@ sceneManager.addScene({
       placement: {
         ndcX: -0.3,
         ndcY: 0.1,
-        distance: 7,
-      },
-    },
-  ],
-});
-
-sceneManager.addScene({
-  id: 'scene3',
-  stopId: 'scene3',
-  model: {
-    url: './models/scene2.glb',
-    scale: 0.5,
-    animationMode: 'loop',
-  },
-  placement: {
-    ndcX: -0.5,
-    ndcY: 0.2,
-    distance: 7,
-    centerByBounds: true,
-  },
-  texts: [
-    {
-      text: 'Scene 3 Text',
-      font: '700 32px "Space Grotesk", system-ui, sans-serif',
-      color: '#ffffff',
-      align: 'left',
-      anchorX: 'left',
-      anchorY: 'top',
-      maxWidth: 800,
-      placement: {
-        ndcX: -0.3,
-        ndcY: 1.0,
         distance: 7,
       },
     },
