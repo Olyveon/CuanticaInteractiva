@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CameraTimeline, easings } from './core/cameraTimeline.js';
 import { SceneManager } from './core/sceneManager.js';
 import { BackgroundManager } from './core/backgroundManager.js';
+import { createAtomQuantumMorph } from './core/quantumCloud.js';
 
 // 1. Scene, Renderer & Lights
 const canvas = document.querySelector('#bg');
@@ -63,6 +64,7 @@ cameraTimeline
     frame: 50,
     transitionVh: 220,
     holdVh: 120,
+    holdVh: 220,
     easing: easings.linear,
     background: {
       colorTop: '#161329',
@@ -89,7 +91,24 @@ cameraTimeline
       gridStrength: 0.05,
       noiseStrength: 0.0,
     },
-  });
+  })
+  .addStop({
+    id: 'scene4',
+    frame: 170,
+    transitionVh: 220,
+    holdVh: 120,
+    easing: easings.linear,
+    background: {
+      colorTop: '#1a1d24',
+      colorBottom: '#1a1d24',
+      accentColor: '#38bdf8',
+      accentStrength: 0.22,
+      accentCenter: [0.75, 0.28],
+      gridStrength: 0.05,
+      noiseStrength: 0.0,
+    },
+  })
+  ;
 
 // Per-scene background controller (switch `mode` to 'solid' for flat scene.background color lerps)
 const backgroundManager = new BackgroundManager({ scene, mode: 'shader' });
@@ -106,6 +125,24 @@ const sceneManager = new SceneManager({
 });
 
 // Scene 1: Atom + Shader-Ready CanvasTexture Title (atom travels along to Scene 2)
+const QUANTUM_MORPH_SCROLL = {
+  holdStartRatio: 0.08,
+  holdEndRatio: 0.8,
+};
+
+const QUANTUM_CLOUD_OPTIONS = {
+  radiusMultiplier: 0.92,
+  noiseScale: 2.1,
+  noiseSpeed: 0.45,
+  colorLow: '#1d4ed8',
+  colorMid: '#38bdf8',
+  colorHigh: '#bae6fd',
+  edgeSoftness: 0.58,
+  opacity: 0.85,
+};
+
+let atomQuantumMorph = null;
+
 sceneManager.addScene({
   id: 'atom',
   stopId: 'scene1',
@@ -113,6 +150,38 @@ sceneManager.addScene({
     url: './models/scene1.glb',
     scale: 0.7,
     animationMode: 'loop', // 'loop' | 'once' | 'onEnter'
+  },
+  onModelLoad: ({ gltf, modelGroup, mixer, entry }) => {
+    atomQuantumMorph = createAtomQuantumMorph({
+      gltfScene: gltf.scene,
+      modelGroup,
+      mixer,
+      baseScale: entry.baseScale,
+      config: QUANTUM_CLOUD_OPTIONS,
+    });
+  },
+  onUpdate: ({ delta, elapsed, scrollProgress }) => {
+    if (!atomQuantumMorph) return;
+    const scene2Stop = cameraTimeline.stopMap.get('scene2');
+    if (!scene2Stop) return;
+
+    const morphStart = THREE.MathUtils.lerp(
+      scene2Stop.holdStart,
+      scene2Stop.holdEnd,
+      QUANTUM_MORPH_SCROLL.holdStartRatio
+    );
+    const morphEnd = THREE.MathUtils.lerp(
+      scene2Stop.holdStart,
+      scene2Stop.holdEnd,
+      QUANTUM_MORPH_SCROLL.holdEndRatio
+    );
+    const quantumMix = THREE.MathUtils.clamp(
+      (scrollProgress - morphStart) / Math.max(1e-5, morphEnd - morphStart),
+      0,
+      1
+    );
+
+    atomQuantumMorph.update(quantumMix, delta, elapsed);
   },
   travelSpace: 'camera', // 'camera' (tracks live viewport) | 'world' (3D world path)
   travelEasing: easings.smoothstep,
@@ -127,7 +196,7 @@ sceneManager.addScene({
       centerByBounds: false,
     },
     scene2: {
-      ndcX: 0.2,
+      ndcX: 0,
       ndcY: -0.36,
       distance: 7,
       tiltDeg: [35, 160, -15],
@@ -166,17 +235,6 @@ sceneManager.addScene({
 sceneManager.addScene({
   id: 'scene2',
   stopId: 'scene2',
-  model: {
-    url: './models/placeholder.glb',
-    scale: 0.5,
-    animationMode: 'loop', // 'loop' | 'once' | 'onEnter'
-  },
-  placement: {
-    ndcX: -0.6,
-    ndcY: -0.3,
-    distance: 7,
-    centerByBounds: true,
-  },
   texts: [
     {
       text: 'Hola! \n\nBienvenido a esta aventura a traves de la física cuántica.',
@@ -187,21 +245,11 @@ sceneManager.addScene({
       anchorY: 'center',
       placement: {
         ndcX: 0.0,
-        ndcY: 0.3,
+        ndcY: 0.5,
         distance: 7,
       },
     },
-  ],
-  // Example image plane (put your file in public/images/ and uncomment):
-  // images: [
-  //   {
-  //     url: './images/example.png',
-  //     worldWidth: 3.2,
-  //     borderRadius: 0.08,
-  //     opacity: 1,
-  //     placement: { ndcX: 0.55, ndcY: -0.25, distance: 7 },
-  //   },
-  // ],
+  ]
 });
 
 sceneManager.addScene({
@@ -213,8 +261,8 @@ sceneManager.addScene({
     animationMode: 'loop',
   },
   placement: {
-    ndcX: -0.5,
-    ndcY: 0.2,
+    ndcX: -0.6,
+    ndcY: -0.4,
     distance: 7,
     centerByBounds: true,
   },
@@ -226,10 +274,10 @@ sceneManager.addScene({
       align: 'left',
       anchorX: 'left',
       anchorY: 'top',
-      maxWidth: 800,
+      maxWidth: 700,
       placement: {
         ndcX: -0.99,
-        ndcY: 0.75,
+        ndcY: 0.8,
         distance: 7,
       },
     },
@@ -243,7 +291,49 @@ sceneManager.addScene({
       maxWidth: 800,
       placement: {
         ndcX: -0.3,
-        ndcY: 0.1,
+        ndcY: 0.05,
+        distance: 7,
+      },
+    },
+  ],
+  // Example image plane (put your file in public/images/ and uncomment):
+  images: [
+    {
+      url: './images/city.jpg',
+      worldWidth: 2.5,
+      borderRadius: 0.08,
+      opacity: 1,
+      placement: { ndcX: 0.5, ndcY: 0.35, distance: 7 },
+    },
+  ],
+});
+
+sceneManager.addScene({
+  id: 'scene4',
+  stopId: 'scene4',
+  model: {
+    url: './models/placeholder.glb',
+    scale: 0.5,
+    animationMode: 'loop',
+  },
+  placement: {
+    ndcX: -0.6,
+    ndcY: -0.4,
+    distance: 7,
+    centerByBounds: true,
+  },
+  texts: [
+    {
+      text: 'La fisica cuantica es la rama de la fisica que estudia el comportamiento de la materia y la energia a nivel atomico y subatomico, es decir, a escalas muy pequeñas.',
+      font: '400 32px "Space Grotesk", system-ui, sans-serif',
+      color: '#ffffff',
+      align: 'left',
+      anchorX: 'left',
+      anchorY: 'top',
+      maxWidth: 700,
+      placement: {
+        ndcX: -0.99,
+        ndcY: 0.8,
         distance: 7,
       },
     },
@@ -251,7 +341,7 @@ sceneManager.addScene({
 });
 
 // 4. Load Master Camera Transition GLB
-cameraTimeline.loadCamera('./models/camera.glb', {
+cameraTimeline.loadCamera('./models/cameraOld.glb', {
   loader,
   onLoad: () => sceneManager.repositionAll(),
 });

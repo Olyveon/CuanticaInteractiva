@@ -43,6 +43,7 @@ export class SceneManager {
       texts = [],
       images = [],
       visibilityPadding = 0.08,
+      onModelLoad = null,
       onUpdate = null,
     } = config;
 
@@ -79,6 +80,7 @@ export class SceneManager {
       travelArc,
       worldPoses: new Map(),
       visibilityPadding,
+      onModelLoad,
       onUpdate,
       modelGroup: null,
       modelLoaded: false,
@@ -193,6 +195,17 @@ export class SceneManager {
 
           entry.modelLoaded = true;
           entry.isInScene = false;
+          if (entry.onModelLoad) {
+            entry.onModelLoad({
+              gltf,
+              modelGroup,
+              box,
+              size,
+              center,
+              mixer: entry.mixer,
+              entry,
+            });
+          }
           this.repositionScene(entry);
         },
         undefined,
@@ -539,6 +552,7 @@ export class SceneManager {
           elapsed,
           scrollProgress: s,
           localProgress,
+          timelineState,
           entry,
         });
       }
