@@ -63,7 +63,6 @@ cameraTimeline
     id: 'scene2',
     frame: 50,
     transitionVh: 220,
-    holdVh: 120,
     holdVh: 220,
     easing: easings.linear,
     background: {
