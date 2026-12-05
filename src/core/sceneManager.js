@@ -42,7 +42,7 @@ export class SceneManager {
       travelArc = null,
       texts = [],
       images = [],
-      visibilityPadding = 0.08,
+      visibilityPadding = 0.002,
       onModelLoad = null,
       onUpdate = null,
     } = config;
@@ -84,6 +84,7 @@ export class SceneManager {
       onUpdate,
       modelGroup: null,
       modelLoaded: false,
+      proceduralUpdate: null,
       centerOffset: new THREE.Vector3(),
       mixer: null,
       actions: [],
@@ -213,6 +214,34 @@ export class SceneManager {
           console.error(`[${id}] FAILED to load ${model.url}:`, error);
         }
       );
+    } else if (typeof model?.create === 'function') {
+      const modelGroup = new THREE.Group();
+      modelGroup.scale.setScalar(baseScale);
+      root.add(modelGroup);
+      entry.modelGroup = modelGroup;
+
+      const created = model.create({ scene: this.scene, modelGroup, entry });
+      if (created?.object?.isObject3D && created.object !== modelGroup) {
+        modelGroup.add(created.object);
+      } else if (created?.isObject3D && created !== modelGroup) {
+        modelGroup.add(created);
+      }
+
+      entry.proceduralUpdate = typeof created?.update === 'function' ? created.update : null;
+
+      // Measure Box3 at origin before camera-relative placement
+      modelGroup.position.set(0, 0, 0);
+      modelGroup.quaternion.identity();
+      modelGroup.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      const center = new THREE.Vector3();
+      if (!box.isEmpty()) {
+        box.getCenter(center);
+      }
+      entry.centerOffset.copy(center);
+      entry.modelLoaded = true;
+      entry.isInScene = false;
     }
 
     for (const textCfg of texts) {
@@ -222,6 +251,7 @@ export class SceneManager {
         textObj,
         placement: textCfg.placement || {},
         stopId: textCfg.stopId || primaryStopId,
+        baseOpacity: textCfg.opacity ?? 1,
       });
     }
 
@@ -235,6 +265,7 @@ export class SceneManager {
         imageObj,
         placement: imgCfg.placement || {},
         stopId: imgCfg.stopId || primaryStopId,
+        baseOpacity: imgCfg.opacity ?? 1,
       });
     }
 
@@ -446,6 +477,28 @@ export class SceneManager {
     }
   }
 
+  computeStopFade(stopId, timelineState) {
+    if (!stopId || !timelineState?.activeSegment) return 1;
+    const seg = timelineState.activeSegment;
+
+    if (seg.type === 'hold') {
+      return seg.stopId === stopId ? 1 : 0;
+    }
+
+    if (seg.type === 'transition') {
+      const p = THREE.MathUtils.clamp(timelineState.transitionProgress ?? 0, 0, 1);
+      const ss = (a, b, x) => {
+        const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      if (seg.fromStopId === stopId) return 1 - ss(0.05, 0.45, p);
+      if (seg.toStopId === stopId) return ss(0.55, 0.95, p);
+      return 0;
+    }
+
+    return 0;
+  }
+
   computeSceneActiveState(entry, timelineState) {
     const spanIds = this.getEntrySpanStopIds(entry);
     const seg = timelineState?.activeSegment;
@@ -536,14 +589,31 @@ export class SceneManager {
         entry.mixer.update(delta);
       }
 
-      for (const { textObj } of entry.textItems) {
-        textObj.uniforms.uTime.value = elapsed;
-        textObj.uniforms.uProgress.value = localProgress;
+      if (entry.root.visible && entry.proceduralUpdate) {
+        entry.proceduralUpdate({
+          delta,
+          elapsed,
+          scrollProgress: s,
+          localProgress,
+          timelineState,
+          entry,
+        });
       }
 
-      for (const { imageObj } of entry.imageItems) {
+      for (const { textObj, stopId, baseOpacity } of entry.textItems) {
+        const fade = this.computeStopFade(stopId || entry.stopId, timelineState);
+        textObj.uniforms.uTime.value = elapsed;
+        textObj.uniforms.uProgress.value = localProgress;
+        textObj.uniforms.uOpacity.value = baseOpacity * fade;
+        textObj.mesh.visible = fade > 0.005;
+      }
+
+      for (const { imageObj, stopId, baseOpacity } of entry.imageItems) {
+        const fade = this.computeStopFade(stopId || entry.stopId, timelineState);
         imageObj.uniforms.uTime.value = elapsed;
         imageObj.uniforms.uProgress.value = localProgress;
+        imageObj.uniforms.uOpacity.value = baseOpacity * fade;
+        imageObj.mesh.visible = fade > 0.005;
       }
 
       if (entry.onUpdate) {
